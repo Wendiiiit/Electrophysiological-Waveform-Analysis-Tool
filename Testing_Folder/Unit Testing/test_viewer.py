@@ -127,12 +127,6 @@ class MessageRecorder:
         self.calls.append(("critical", title, text))
 
 
-@pytest.fixture(scope="session")
-def qapp():
-    """Qt application (defined here so pytest-qt is not required)."""
-    app = QApplication.instance() or QApplication([])
-    yield app
-
 
 @pytest.fixture
 def messages(monkeypatch):
@@ -141,13 +135,6 @@ def messages(monkeypatch):
     monkeypatch.setattr(io_mod, "QMessageBox", recorder)
     return recorder
 
-
-@pytest.fixture
-def window(qapp, messages):
-    win = viewer.MainWindow()
-    yield win
-    win.close()
-    win.deleteLater()
 
 
 def load_into(win: viewer.MainWindow, records: list[dict], times: np.ndarray = DEFAULT_TIMES):
