@@ -12,8 +12,8 @@ Run with:
     pytest "Unit Testing/test_viewer.py" -v -rx
 
 This file is self-contained: the synthetic recordings and fixtures are
-defined below, so it does not import anything from conftest.py. The `qapp`
-fixture comes from pytest-qt. Tests run headless (Qt offscreen platform).
+defined below, so it does not import anything from conftest.py and does not
+need pytest-qt. Tests run headless (Qt offscreen platform).
 
 Oracles: hand-built recordings whose noise PtP (2.0) and signal PtP are
 known, so expected table values and SNRs are computed independently.
@@ -29,6 +29,7 @@ import numpy as np
 import pandas as pd
 import pytest
 from PyQt6.QtCore import Qt
+from PyQt6.QtWidgets import QApplication
 
 import input_output as io_mod
 import viewer
@@ -124,6 +125,13 @@ class MessageRecorder:
 
     def critical(self, parent, title, text, *a, **k):
         self.calls.append(("critical", title, text))
+
+
+@pytest.fixture(scope="session")
+def qapp():
+    """Qt application (defined here so pytest-qt is not required)."""
+    app = QApplication.instance() or QApplication([])
+    yield app
 
 
 @pytest.fixture
