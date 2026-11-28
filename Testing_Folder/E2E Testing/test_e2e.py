@@ -26,7 +26,7 @@ import input_output
 import viewer
 
 DATASET = (
-    Path(__file__).resolve().parent.parent
+    Path(__file__).resolve().parent.parent.parent
     / "Electrophysiology Datasets" / "Waveforms" / "Wendy4.xlsx"
 )
 

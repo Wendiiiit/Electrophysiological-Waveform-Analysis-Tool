@@ -21,7 +21,7 @@ import pytest
 
 import viewer
 
-DATA_DIR = Path(__file__).resolve().parent.parent / "Electrophysiology Datasets"
+DATA_DIR = Path(__file__).resolve().parent.parent.parent / "Electrophysiology Datasets"
 DATASET = DATA_DIR / "Waveforms" / "Wendy2.xlsx"
 LAB_SNR_SHEET = DATA_DIR / "SNR" / "Wendy2_SNR.xlsx"
 

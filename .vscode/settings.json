@@ -1,6 +1,6 @@
 {
     "python.testing.pytestArgs": [
-        "Unit Testing"
+        "Testing_Folder"
     ],
     "python.testing.unittestEnabled": false,
     "python.testing.pytestEnabled": true

@@ -30,10 +30,18 @@ from PyQt6.QtWidgets import (
 )
 
 
-DB_HEADER = "dB atten."
-COCHLEAR_HEADER = "Cochlear PtP"
-VESTIBULAR_HEADER = "Vestibular PtP"
-BOTH_HEADER = "Both"
+# The Qt-free logic lives in io_curve.py
+from io_curve import (
+    BOTH_HEADER,
+    COCHLEAR_HEADER,
+    DB_HEADER,
+    VESTIBULAR_HEADER,
+    IOCurveSettings,
+    collect_io_data,
+    parse_db_values,
+    selected_rows as _selected_rows,
+    validate_settings,
+)
 
 
 @dataclass
@@ -44,18 +52,6 @@ class IOCurveResult:
     title: str
     point_count: int
     measurement_name: str
-
-
-@dataclass
-class IOCurveSettings:
-    """User-selected settings for one I/O Graph."""
-
-    measurement_name: str
-    db_min: float
-    db_max: float
-    auto_y: bool
-    y_min: float | None
-    y_max: float | None
 
 
 def export_io_graph(
@@ -102,10 +98,14 @@ def _find_table_column(table: QTableWidget, header_name: str) -> int | None:
     return None
 
 
-def _selected_rows(check_states: dict[int, bool]) -> list[int]:
-    """Return row indices currently checked by the user."""
+def _cell_texts(table: QTableWidget, rows: list[int], col: int) -> list[str | None]:
+    """Text of table[row, col] for each row, or None where the cell is empty."""
 
-    return [row_idx for row_idx, checked in check_states.items() if checked]
+    texts: list[str | None] = []
+    for row_idx in rows:
+        item = table.item(row_idx, col)
+        texts.append(None if item is None else item.text())
+    return texts
 
 
 def _selected_db_values(
@@ -115,22 +115,7 @@ def _selected_db_values(
 ) -> list[float]:
     """Collect finite dB values from the selected rows."""
 
-    values: list[float] = []
-
-    for row_idx in selected_rows:
-        item = table.item(row_idx, db_col)
-        if item is None:
-            continue
-
-        try:
-            value = float(item.text())
-        except (TypeError, ValueError):
-            continue
-
-        if np.isfinite(value):
-            values.append(value)
-
-    return values
+    return parse_db_values(_cell_texts(table, selected_rows, db_col))
 
 
 class IOCurveDialog(QDialog):
@@ -219,44 +204,13 @@ def _collect_io_data(
 ) -> tuple[np.ndarray, np.ndarray]:
     """Extract valid (dB, PtP) pairs from checked rows and sort by dB."""
 
-    x_values: list[float] = []
-    y_values: list[float] = []
+    return collect_io_data(
+        _cell_texts(table, selected_rows, db_col),
+        _cell_texts(table, selected_rows, ptp_col),
+        db_min,
+        db_max,
+    )
 
-    for row_idx in selected_rows:
-        db_item = table.item(row_idx, db_col)
-        ptp_item = table.item(row_idx, ptp_col)
-
-        if db_item is None or ptp_item is None:
-            continue
-
-        try:
-            db_value = float(db_item.text())
-            ptp_value = float(ptp_item.text())
-        except (TypeError, ValueError):
-            # Also skips display placeholders such as "—".
-            continue
-
-        if not (np.isfinite(db_value) and np.isfinite(ptp_value)):
-            continue
-
-        if not (db_min <= db_value <= db_max):
-            continue
-
-        x_values.append(db_value)
-        y_values.append(ptp_value)
-
-    if len(x_values) < 2:
-        raise ValueError(
-            "At least two valid selected recordings are needed "
-            "to generate an I/O Graph."
-        )
-
-    x = np.asarray(x_values, dtype=float)
-    y = np.asarray(y_values, dtype=float)
-
-    # Connect points in increasing dB order rather than spreadsheet row order.
-    order = np.argsort(x, kind="stable")
-    return x[order], y[order]
 
 def _build_plot(
     *,
@@ -406,24 +360,9 @@ def build_io_curve_from_table(
 
     settings = dialog.settings()
 
-    if settings.db_min > settings.db_max:
-        QMessageBox.warning(
-            parent,
-            "I/O Graph",
-            "Minimum dB must be smaller than or equal to maximum dB.",
-        )
-        return None
-
-    if (
-        settings.y_min is not None
-        and settings.y_max is not None
-        and settings.y_min >= settings.y_max
-    ):
-        QMessageBox.warning(
-            parent,
-            "I/O Graph",
-            "Y-axis minimum must be smaller than Y-axis maximum.",
-        )
+    error = validate_settings(settings)
+    if error is not None:
+        QMessageBox.warning(parent, "I/O Graph", error)
         return None
 
     # ── BOTH series mode ─────────────────────────────────────────────
